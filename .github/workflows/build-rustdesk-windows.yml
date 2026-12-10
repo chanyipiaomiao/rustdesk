@@ -47,7 +47,7 @@ jobs:
 
           $packageDir = Join-Path $env:RUNNER_TEMP 'rustdesk-package'
           New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
-          Copy-Item -LiteralPath 'packaging/rustdesk-windows/build.ps1', 'packaging/rustdesk-windows/RustDesk.iss' -Destination $packageDir
+          Copy-Item -Path 'packaging/rustdesk-windows/*' -Destination $packageDir -Recurse -Force
           $configFile = Join-Path $packageDir 'server-config.txt'
           $serverHost = $env:RUSTDESK_SERVER_HOST.Trim()
           $serverKey = $env:RUSTDESK_SERVER_PUBLIC_KEY.Trim()
