@@ -1,0 +1,73 @@
+name: Build RustDesk Windows (Custom)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: RustDesk 官方 Release tag（例如 1.5.5）
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout packaging scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download and package RustDesk
+        shell: pwsh
+        env:
+          RUSTDESK_TAG: ${{ inputs.tag }}
+          RUSTDESK_SERVER_HOST: ${{ vars.RUSTDESK_SERVER_HOST }}
+          RUSTDESK_SERVER_PUBLIC_KEY: ${{ vars.RUSTDESK_SERVER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:RUSTDESK_TAG.Trim()
+          if ($tag -cnotmatch '\Av?[0-9]+(?:\.[0-9]+){2,3}(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?\z') {
+              throw '请填写有效的 RustDesk Release tag，例如 1.5.5。'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:RUSTDESK_SERVER_HOST) -or
+              [string]::IsNullOrWhiteSpace($env:RUSTDESK_SERVER_PUBLIC_KEY)) {
+              throw '请先在仓库 Actions Variables 配置 RUSTDESK_SERVER_HOST 和 RUSTDESK_SERVER_PUBLIC_KEY。'
+          }
+
+          $version = $tag.TrimStart('v')
+          $assetName = "rustdesk-$version-x86_64.exe"
+          $releaseJson = gh api "repos/rustdesk/rustdesk/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "找不到 RustDesk 官方 Release $tag。" }
+          $release = $releaseJson | ConvertFrom-Json
+          $asset = $release.assets | Where-Object { $_.name -ceq $assetName } | Select-Object -First 1
+          if (!$asset) { throw "RustDesk $tag 未提供 $assetName。" }
+
+          $packageDir = Join-Path $env:RUNNER_TEMP 'rustdesk-package'
+          New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
+          Copy-Item -LiteralPath 'packaging/rustdesk-windows/build.ps1', 'packaging/rustdesk-windows/RustDesk.iss' -Destination $packageDir
+          $configFile = Join-Path $packageDir 'server-config.txt'
+          $serverHost = $env:RUSTDESK_SERVER_HOST.Trim()
+          $serverKey = $env:RUSTDESK_SERVER_PUBLIC_KEY.Trim()
+          Set-Content -LiteralPath $configFile -Value @("host=$serverHost", "key=$serverKey") -Encoding utf8
+
+          $executable = Join-Path $packageDir $assetName
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $executable
+          if ($asset.digest -like 'sha256:*') {
+              $actual = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash
+              if ($actual -ine $asset.digest.Substring(7)) { throw "$assetName 的 SHA-256 校验失败。" }
+          }
+
+          $buildScript = Join-Path $packageDir 'build.ps1'
+          & $buildScript
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: RustDesk-Windows-${{ inputs.tag }}
+          path: ${{ runner.temp }}/rustdesk-package/output/*.exe
+          if-no-files-found: error
+          compression-level: 0
