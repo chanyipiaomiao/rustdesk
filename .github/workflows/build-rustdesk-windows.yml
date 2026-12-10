@@ -25,7 +25,7 @@ jobs:
         env:
           RUSTDESK_TAG: ${{ inputs.tag }}
           RUSTDESK_SERVER_HOST: ${{ vars.RUSTDESK_SERVER_HOST }}
-          RUSTDESK_SERVER_PUBLIC_KEY: ${{ vars.RUSTDESK_SERVER_PUBLIC_KEY }}
+          RUSTDESK_SERVER_PUBLIC_KEY: ${{ secrets.RUSTDESK_SERVER_PUBLIC_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:RUSTDESK_TAG.Trim()
@@ -34,7 +34,7 @@ jobs:
           }
           if ([string]::IsNullOrWhiteSpace($env:RUSTDESK_SERVER_HOST) -or
               [string]::IsNullOrWhiteSpace($env:RUSTDESK_SERVER_PUBLIC_KEY)) {
-              throw '请先在仓库 Actions Variables 配置 RUSTDESK_SERVER_HOST 和 RUSTDESK_SERVER_PUBLIC_KEY。'
+              throw '请在仓库 Actions Variables 配置 RUSTDESK_SERVER_HOST，并在 Actions Secrets 配置 RUSTDESK_SERVER_PUBLIC_KEY。'
           }
 
           $version = $tag.TrimStart('v')
