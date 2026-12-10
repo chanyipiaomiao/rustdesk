@@ -1,4 +1,4 @@
-﻿; Installer display name. Change this line to use your company's product name.
+; Installer display name. Change this line to use your company's product name.
 #define ProductName "企业 RustDesk"
 #ifndef RustDeskVersion
   #error Build with build-rustdesk-innosetup.bat
@@ -37,8 +37,10 @@ CloseApplications=no
 RestartApplications=no
 DisableWelcomePage=no
 
+#define ChineseMessagesFile AddBackslash(SourcePath) + "Languages\ChineseSimplified.isl"
+
 [Languages]
-Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "zhcn"; MessagesFile: "{#ChineseMessagesFile}"
 
 [Files]
 Source: "{#RustDeskExe}"; Flags: dontcopy
