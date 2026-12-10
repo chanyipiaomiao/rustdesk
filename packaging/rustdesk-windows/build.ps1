@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 
 try {
     $packages = @(Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter 'rustdesk-*-x86_64.exe')
@@ -13,8 +13,12 @@ try {
     if ($versionInfo.ProductName.Trim() -ne 'RustDesk') {
         throw '所选 EXE 的产品名称不是 RustDesk，请检查原版安装文件。'
     }
-    $version = ([string]$versionInfo.ProductVersion).Trim()
-    if (!$version) { $version = ([string]$versionInfo.FileVersion).Trim() }
+    $version = $env:RUSTDESK_VERSION
+    if ([string]::IsNullOrWhiteSpace($version)) {
+        $version = ([string]$versionInfo.ProductVersion).Trim()
+        if (!$version) { $version = ([string]$versionInfo.FileVersion).Trim() }
+    }
+    $version = ([string]$version).Trim()
     if ($version -notmatch '^[0-9]+(?:\.[0-9]+){2,3}$') {
         throw '无法从原版 RustDesk EXE 的版本资源读取三段或四段版本号。'
     }
